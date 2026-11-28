@@ -1,0 +1,30 @@
+{
+    "name": "sites/laravel",
+    "description": "A small site on Laravel, which the tests put the wall before.",
+    "type": "project",
+    "license": "Apache-2.0",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../..",
+            "options": {
+                "versions": {
+                    "webodik/site-paths": "dev-main"
+                }
+            }
+        }
+    ],
+    "require": {
+        "php": ">=8.2",
+        "laravel/framework": "^12.0 || ^13.0",
+        "webodik/site-paths": "dev-main"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

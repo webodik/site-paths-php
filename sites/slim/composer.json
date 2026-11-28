@@ -1,0 +1,26 @@
+{
+    "name": "sites/slim",
+    "description": "A small site on Slim, which the tests put the wall before.",
+    "type": "project",
+    "license": "Apache-2.0",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../..",
+            "options": {
+                "versions": {
+                    "webodik/site-paths": "dev-main"
+                }
+            }
+        }
+    ],
+    "require": {
+        "php": ">=8.2",
+        "slim/psr7": "^1.7",
+        "slim/slim": "^4.14",
+        "webodik/site-paths": "dev-main"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

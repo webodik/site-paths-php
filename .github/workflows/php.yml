@@ -1,0 +1,70 @@
+# Runs the package's tests on every line of PHP it says it runs on: the
+# reading of a path, the wall for PSR-15 by itself, and each wall
+# before a real framework behind PHP's own web server, asked by the
+# check.
+name: php
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # The check is the command of the package site-paths at npm, which
+  # Node.js runs. The tests run it only where it is named, with its
+  # version.
+  SITE_PATHS_CHECK: npx --yes --package site-paths@0.1.3 site-paths-check
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.2", "8.3", "8.4", "8.5", "8.6"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: composer validate --strict
+      - run: composer install --no-interaction --no-progress
+      - run: composer test
+
+  frameworks:
+    # The frameworks are projects of their own, so that the package
+    # itself depends on nothing. Slim does not install on PHP 8.6 yet,
+    # so only Laravel is tried there.
+    name: Before ${{ matrix.sites }} on PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.2", "8.3", "8.4", "8.5"]
+        sites: ["Laravel and Slim"]
+        include:
+          - php: "8.6"
+            sites: Laravel
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      # The check is run by Node.js.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: composer install --no-interaction --no-progress
+      - run: composer install --no-interaction --no-progress --working-dir sites/laravel
+      - if: matrix.sites != 'Laravel'
+        run: composer install --no-interaction --no-progress --working-dir sites/slim
+      - if: matrix.sites != 'Laravel'
+        run: vendor/bin/phpunit -c sites
+      - if: matrix.sites == 'Laravel'
+        run: vendor/bin/phpunit -c sites --filter Laravel

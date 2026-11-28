@@ -1,0 +1,40 @@
+{
+    "name": "webodik/site-paths",
+    "description": "Stop a site from telling strangers which private routes exist: a wall for PSR-15 and Laravel. No dependencies.",
+    "type": "library",
+    "license": "Apache-2.0",
+    "keywords": ["security", "middleware", "access-control", "route-enumeration", "psr-15", "laravel", "slim"],
+    "support": {
+        "issues": "https://github.com/webodik/site-paths-php/issues",
+        "source": "https://github.com/webodik/site-paths-php"
+    },
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "nyholm/psr7": "^1.8",
+        "phpunit/phpunit": "^11.5 || ^12.0",
+        "psr/http-factory": "^1.1",
+        "psr/http-server-middleware": "^1.0"
+    },
+    "suggest": {
+        "psr/http-server-middleware": "For the PSR-15 wall (SitePaths\\Psr15\\Wall), with psr/http-factory",
+        "laravel/framework": "For the Laravel wall (SitePaths\\Laravel\\Wall)"
+    },
+    "autoload": {
+        "psr-4": {
+            "SitePaths\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "SitePaths\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
