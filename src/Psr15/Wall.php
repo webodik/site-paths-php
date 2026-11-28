@@ -12,6 +12,7 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use SitePaths\Part;
 use Throwable;
+use UnexpectedValueException;
 
 /**
  * A wall for PSR-15: Slim, Mezzio and whatever else takes its
@@ -118,6 +119,7 @@ final class Wall implements MiddlewareInterface
             if ($answer instanceof ResponseInterface) {
                 return $answer;
             }
+            $this->part->failed(new UnexpectedValueException('what answers a caller who is kept out returned no response'));
         }
         $answer = $this->responses->createResponse(404)
             ->withHeader('Content-Type', 'text/plain; charset=utf-8')

@@ -37,11 +37,14 @@ final class Paths
     }
 
     /**
-     * Reads a path as it was asked for, escapes and all.
+     * Reads a path as it was asked for, escapes and all. A wall asks
+     * only where a path stands and whether it is deeper than paths are
+     * read: with $whole false its segments are read no further than
+     * says that.
      *
      * @internal
      */
-    public static function read(string $path): Reading
+    public static function read(string $path, bool $whole = true): Reading
     {
         // The path's bytes: an escape is the byte it names.
         $merged = strtr(self::lettered(rawurldecode($path)), '\\ABCDEFGHIJKLMNOPQRSTUVWXYZ', '/abcdefghijklmnopqrstuvwxyz');
@@ -51,12 +54,15 @@ final class Paths
         $place = '';
         $stood = [];
         $segments = 0;
-        foreach (explode('/', $merged) as $whole) {
-            $piece = explode(';', $whole, 2)[0];
+        foreach (explode('/', $merged) as $segment) {
+            $piece = explode(';', $segment, 2)[0];
             if ($piece === '') {
                 continue;
             }
             $segments++;
+            if (! $whole && $segments > self::DEEPEST) {
+                break;
+            }
             if ($piece === '.' || $piece === '..') {
                 if ($piece === '..') {
                     $place = substr($place, 0, (int) strrpos($place, '/'));

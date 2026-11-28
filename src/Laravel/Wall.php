@@ -14,6 +14,7 @@ use SitePaths\Part;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
+use UnexpectedValueException;
 
 /**
  * A wall for Laravel: global middleware, which Laravel runs before it
@@ -161,6 +162,7 @@ class Wall
             if ($answer instanceof Response) {
                 return $answer;
             }
+            $this->part->failed(new UnexpectedValueException('what answers a caller who is kept out returned no response'));
         }
 
         // The page Laravel itself makes where no route is found.

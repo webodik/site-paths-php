@@ -241,11 +241,12 @@ that keeps one gives it to whoever asks next, and never asks the wall.
 | `under` | The start of the part, as a visitor asks for it: the path itself and everything below it, however a request spells it. `/` is the whole site |
 | `match` | A pattern for the paths that are kept, in place of `under`, as `preg_match` takes one: `'~^/(en\|de)/admin(/\|$)~'` for a part under each language. A path the pattern cannot be tried on is kept |
 | `allow` | Your decision, given the request. Only `true` lets a caller in: anything else keeps the caller out, and so does whatever goes wrong in it, a mistake such as a class that was not imported too. What went wrong is reported: on Laravel as Laravel reports any failure, for PSR-15 to PHP's log. It is not cut short, so give what it asks a time limit of its own |
-| `missing` | What answers a caller who is kept out: given the request, it returns a response. It is not your site: nothing that is kept out is passed on to it. Where it fails or returns no response, the wall answers as it does without it: Laravel's own page for a missing path, or for PSR-15 a plain `404` |
+| `missing` | What answers a caller who is kept out: given the request, it returns a response. It is not your site: nothing that is kept out is passed on to it. Where it fails or returns no response, the wall answers as it does without it: Laravel's own page for a missing path, or for PSR-15 a plain `404`. What went wrong is reported as for `allow` |
 
-A wall cannot be made with no part or two, with a start that names
-nothing, or with no `allow`: a wall that keeps nothing, or everything
-by a setting that was not made, is not one to find out about later.
+A wall cannot be made with no part or two, with a start or a pattern
+that names nothing, or with no `allow`: a wall that keeps nothing, or
+everything by a setting that was not made, is not one to find out
+about later.
 
 ## How a path is read
 
@@ -292,8 +293,14 @@ That much fetches nothing but the packages Composer names. With the
 check named, each site is asked by it as well, which needs Node.js:
 
 ```sh
-SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.3 site-paths-check" vendor/bin/phpunit -c sites
+SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.4 site-paths-check" vendor/bin/phpunit -c sites
 ```
+
+## Changes
+
+**v0.1.1.** A pattern that names nothing, such as `'~~'`, is refused
+when the wall is made. A `missing` that returns what is no response is
+reported.
 
 ## License
 

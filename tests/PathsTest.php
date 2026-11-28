@@ -75,7 +75,7 @@ final class PathsTest extends TestCase
     {
         // No part, two, a pattern that is none, and a start that names
         // nothing: a setting that was not made keeps no site by itself.
-        foreach ([[null, null], ['/admin', '~x~'], [null, 'no delimiters'], ['', null], [' ', null]] as [$under, $match]) {
+        foreach ([[null, null], ['/admin', '~x~'], [null, 'no delimiters'], ['', null], [' ', null], [null, '~~'], [null, '{ }i']] as [$under, $match]) {
             try {
                 new Part($under, $match, self::nobody(), self::nobody());
                 self::fail('a part was made of ' . json_encode([$under, $match]));

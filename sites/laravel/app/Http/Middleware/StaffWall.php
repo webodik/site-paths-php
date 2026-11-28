@@ -13,8 +13,9 @@ use SitePaths\Laravel\Wall;
  *
  * `ALLOW=session` has the decision read the session in place of the
  * user, and `ALLOW=failing` has it fail. `MISSING=own` has a page of
- * the owner's answer whoever is kept out, and `MISSING=failing` one
- * that fails; otherwise Laravel's own does.
+ * the owner's answer whoever is kept out, `MISSING=failing` one that
+ * fails, and `MISSING=none` one that is no response; otherwise
+ * Laravel's own does.
  */
 final class StaffWall extends Wall
 {
@@ -30,6 +31,7 @@ final class StaffWall extends Wall
             missing: match (getenv('MISSING')) {
                 'own' => static fn () => response('nothing here', 404, ['Cache-Control' => 'public, max-age=60']),
                 'failing' => static fn () => throw new RuntimeException('the page could not be made'),
+                'none' => static fn (): string => 'nothing here',
                 default => null,
             },
         );

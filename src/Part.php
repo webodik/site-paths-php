@@ -57,6 +57,11 @@ final class Part
         if ($match !== null && @preg_match($match, '') === false) {
             throw new InvalidArgumentException('the pattern of a wall is one that preg_match takes, with its delimiters');
         }
+        // An empty pattern fits every path, and is what a setting that
+        // was read from nowhere gives.
+        if ($match !== null && self::body($match) === '') {
+            throw new InvalidArgumentException('the pattern of a wall names nothing: the whole of a site is under `/`');
+        }
         $this->base = $under === null ? null : rtrim(Paths::plain($under), '/');
         $this->allow = $allow;
         $this->report = $report;
@@ -70,7 +75,7 @@ final class Part
     public function covers(string ...$spellings): bool
     {
         foreach (array_unique($spellings) as $spelled) {
-            $read = Paths::read($spelled);
+            $read = Paths::read($spelled, false);
             if ($read->deep) {
                 return true;
             }
@@ -130,6 +135,15 @@ final class Part
         }
 
         return '/' . (explode('/', $after, 2)[1] ?? '');
+    }
+
+    /** What a pattern says between the marks it begins and ends with. */
+    private static function body(string $pattern): string
+    {
+        $pattern = ltrim($pattern);
+        $ends = ['(' => ')', '[' => ']', '{' => '}', '<' => '>'][$pattern[0]] ?? $pattern[0];
+
+        return trim(substr($pattern, 1, max((int) strrpos($pattern, $ends) - 1, 0)));
     }
 
     private function holds(string $place): bool

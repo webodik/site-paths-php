@@ -139,6 +139,9 @@ final class Psr15WallTest extends TestCase
             $written = (string) file_get_contents($log);
             self::assertStringContainsString('No\\Such\\Request', $written);
             self::assertStringContainsString('the page could not be made', $written);
+            // So is an answer that is none.
+            self::assertSame(404, $this->asked($this->wall(under: '/admin', missing: static fn (): string => 'nothing here'), '/admin/users')->getStatusCode());
+            self::assertStringContainsString('returned no response', (string) file_get_contents($log));
         } finally {
             ini_set('error_log', (string) $before);
             unlink($log);

@@ -18,7 +18,7 @@ require_once __DIR__ . '/Site.php';
  * `SITE_PATHS_CHECK` names it, with its version, so that the tests
  * fetch and run nothing by themselves:
  *
- *     SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.3 site-paths-check" vendor/bin/phpunit -c sites
+ *     SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.4 site-paths-check" vendor/bin/phpunit -c sites
  *
  * Where it is not named, the tests that need it are skipped, except
  * where the tests run for everybody (`CI` is set): there it has to be
@@ -192,6 +192,10 @@ final class SitesTest extends TestCase
         $outside = $failing->asked('/qzvkp');
         self::assertSame([404, $outside['body'], ['no-store', 'private']], [$inside['status'], $inside['body'], $inside['caches']]);
         self::assertStringContainsString('the page could not be made', $failing->log());
+        // So where it returns what is no response.
+        $none = new Site('laravel', 'on', ['MISSING' => 'none']);
+        self::assertSame([404, $outside['body']], [$none->asked('/admin/users')['status'], $none->asked('/admin/users')['body']]);
+        self::assertStringContainsString('returned no response', $none->log());
     }
 
     /** @return iterable<string, array{string}> */
