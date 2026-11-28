@@ -276,7 +276,7 @@ and not before Symfony or Mezzio.
 
 ## The other walls, and being told
 
-The walls for JavaScript and Python, and the check, are in
+The walls for JavaScript, Python, Ruby and Rust, and the check, are in
 [toller-web](https://github.com/webodik/toller-web); the wall for Go is
 [site-paths-go](https://github.com/webodik/site-paths-go). Being told
 who came asking is the JavaScript package's hand-off, and is not here.
