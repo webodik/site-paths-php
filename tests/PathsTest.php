@@ -61,6 +61,18 @@ final class PathsTest extends TestCase
         self::assertFalse($maps->covers('/assets/app.js'));
     }
 
+    public function testAPatternWithACapitalLetterKeepsWhatItNames(): void
+    {
+        // A path is read in small letters, so a pattern is tried in
+        // either case: one with a capital would fit nothing as it is
+        // written, and its wall would keep nothing.
+        foreach ([['~^/Orders/[^/]+$~', '/Orders/17'], ['~^/Orders/[^/]+$~', '/orders/17'], ['{^/invoices/INV-[A-Z]{2}\d+$}u', '/invoices/INV-AB12'], ['~^/Orders/[^/]+$~i', '/Orders/17']] as [$pattern, $path]) {
+            $part = new Part(null, $pattern, self::nobody(), self::nobody());
+            self::assertTrue($part->covers($path), "$pattern at $path");
+            self::assertFalse($part->covers('/about'), $pattern);
+        }
+    }
+
     public function testAPatternThatCannotBeTriedOnAPathKeepsIt(): void
     {
         // The engine gives up on this pattern for this path, and says

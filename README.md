@@ -81,7 +81,7 @@ keeps everybody out, your staff among them, so give it what one of the
 staff sends:
 
 ```sh
-WALL_STAFF="cookie: laravel_session=..." npx -p site-paths@0.1.7 site-paths-check --url https://staging.shop.example --under /admin --has /admin/reports
+WALL_STAFF="cookie: laravel_session=..." npx -p site-paths@0.1.9 site-paths-check --url https://staging.shop.example --under /admin --has /admin/reports
 ```
 
 The version is named so that what is given a session of your staff's
@@ -241,12 +241,79 @@ Your answers to the staff are yours to keep from caches, with
 `Cache-Control: private` or `no-store`. A cache in front of the site
 that keeps one gives it to whoever asks next, and never asks the wall.
 
+## A record that belongs to somebody
+
+A wall can stand before single records as it stands before a part: an
+order, an invoice, a file. It runs your application's own rule for who
+may read the record, before the record's route. A caller the rule
+turns away gets what your site answers for a record it does not have,
+so an order that is another's and a number no order has look the same.
+
+```php
+// app/Http/Middleware/OrdersWall.php: single orders, and not the list at /orders
+use Illuminate\Http\Request;
+use SitePaths\Laravel\Wall;
+
+final class OrdersWall extends Wall
+{
+    public function __construct()
+    {
+        parent::__construct(
+            match: '~^/orders/[^/]+$~',
+            allow: static fn (Request $request): bool =>
+                preg_match('~^orders/(\d{1,18})$~D', $request->path(), $order) === 1
+                && mayReadOrder($request->user(), $order[1]),
+        );
+    }
+}
+```
+
+`mayReadOrder` is the rule your application has for an order, asked
+here in one place before every route of one. The wall decides nothing
+of its own: a rule that is wrong is wrong here too. On Slim and Mezzio
+the rule reads the path from `$request->getUri()->getPath()`.
+
+- **The pattern is for single records.** `under: '/orders'` with this
+  rule would keep everybody from the list at `/orders` as well.
+- **The rule is asked of every spelling, and of what lies below a
+  record.** `/orders/17/`, `/index.php/orders/17` and
+  `/orders/17/items` all come to it, and Laravel finds the order by
+  the first two. Read the path as your routes do, with
+  `$request->path()`, and have the rule say yes only to an order's own
+  address: whatever else comes to it is then kept from everybody, the
+  order's owner too. A site with routes below a record, such as
+  `/orders/17/items`, has the rule read those as well.
+  The pattern takes a number of at most eighteen digits:
+  a longer one is one that a store refuses with an
+  error, at every request.
+- **Have the rule say no where there is no record, and where nobody
+  is signed in.** A rule that compares the owner of an order that is
+  not there with a caller who is not signed in compares nothing with
+  nothing, and says yes. The check finds it where the two answers
+  differ: a stranger is then answered by your route at a number no
+  order has, and by the wall at an order.
+- **It asks your store at every request for a record,** let in or not.
+  Ask for the record and its owner in one question, so that an order
+  that is another's and a number no order has go the same way through
+  the store. The check measures whether the time tells.
+- **Whoever is signed out is answered as for a record that is not
+  there,** and is not sent to sign in: an answer that says "sign in"
+  at an order's address says that the order is there.
+- **A number in a request's body is not in its path.** The wall reads
+  paths. Run the same rule where the body is read.
+- **A list is your code's.** What `/orders` shows to whom is not the
+  wall's to decide.
+
+The check holds a record against a number that no record has, which
+you name, and is told what the record says:
+[the check, for a record](https://github.com/webodik/toller-web/tree/main/js#the-check).
+
 ## Options
 
 | Option | |
 | --- | --- |
 | `under` | The start of the part, as a visitor asks for it: the path itself and everything below it, however a request spells it. `/` is the whole site |
-| `match` | A pattern for the paths that are kept, in place of `under`, as `preg_match` takes one: `'~^/(en\|de)/admin(/\|$)~'` for a part under each language. A path the pattern cannot be tried on is kept |
+| `match` | A pattern for the paths that are kept, in place of `under`, as `preg_match` takes one: `'~^/(en\|de)/admin(/\|$)~'` for a part under each language. It is tried in either case, as a path is read. A path the pattern cannot be tried on is kept |
 | `allow` | Your decision, given the request. Only `true` lets a caller in: anything else keeps the caller out, and so does whatever goes wrong in it, a mistake such as a class that was not imported too. What went wrong is reported: on Laravel as Laravel reports any failure, for PSR-15 to PHP's log. It is not cut short, so give what it asks a time limit of its own |
 | `missing` | What answers a caller who is kept out: given the request, it returns a response. It is not your site: nothing that is kept out is passed on to it. Where it fails or returns no response, the wall answers as it does without it: Laravel's own page for a missing path, or for PSR-15 a plain `404`. What went wrong is reported as for `allow` |
 
@@ -336,10 +403,17 @@ That much fetches nothing but the packages Composer names. With the
 check named, each site is asked by it as well, which needs Node.js:
 
 ```sh
-SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.7 site-paths-check" vendor/bin/phpunit -c sites
+SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.9 site-paths-check" vendor/bin/phpunit -c sites
 ```
 
 ## Changes
+
+**v0.1.3.** A wall's pattern is tried in either case. A path is read in
+small letters, so a pattern with a capital letter in it fitted nothing,
+and its wall kept nothing: if a pattern of yours has one, update. A
+wall that names its part with `under` was never so. The README says
+how a wall stands before single records, such as an order by its
+number, with your application's own rule for who may read one.
 
 **v0.1.2.** A wall takes a little less of a request. Nothing that a
 wall keeps or answers has changed.

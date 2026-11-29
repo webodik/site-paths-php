@@ -14,7 +14,11 @@ Route::get('/account', static fn (Request $request) => $request->user() === null
 // The site's sign-in, as small as one can be: whoever asks is who they
 // say, signed in by Laravel and remembered by it.
 Route::get('/sign-in/{who}', static function (Request $request, string $who) {
-    Auth::loginUsingId($who === 'staff' ? 1 : 2, remember: true);
+    Auth::loginUsingId(match ($who) {
+        'staff' => 1,
+        'another' => 3,
+        default => 2,
+    }, remember: true);
     $request->session()->put('signed in as', $who);
 
     return 'signed in';
@@ -36,4 +40,11 @@ Route::middleware(getenv('WALL') === 'route' ? [StaffWall::class] : [])->group(s
     Route::get('/admin/users', $staff);
     Route::get('/admin/export.csv', $staff);
     Route::get('/admin/{tenant}/users', $staff);
+});
+
+Route::get('/orders', static fn (Request $request) => $request->user() === null ? response('sign in', 401) : 'your orders');
+Route::get('/orders/{number}', static function (Request $request, string $number) {
+    $found = order_for(who_signed_in($request->user()?->getAuthIdentifier()), $number) ?? abort(404);
+
+    return response($found[1], $found[0]);
 });

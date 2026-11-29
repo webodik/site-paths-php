@@ -18,7 +18,7 @@ require_once __DIR__ . '/Site.php';
  * `SITE_PATHS_CHECK` names it, with its version, so that the tests
  * fetch and run nothing by themselves:
  *
- *     SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.7 site-paths-check" vendor/bin/phpunit -c sites
+ *     SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.9 site-paths-check" vendor/bin/phpunit -c sites
  *
  * Where it is not named, the tests that need it are skipped, except
  * where the tests run for everybody (`CI` is set): there it has to be
@@ -34,6 +34,13 @@ final class SitesTest extends TestCase
      * asked: a server finds the route by the path in it all the same.
      */
     private const WHOLE = ['http://shop.internal/admin/users', 'http://shop.internal/admin/%2e%2e/users'];
+
+    /**
+     * Other ways to write the address of one customer's order, and
+     * what lies below it. Laravel finds the order by some of them.
+     * Whoever may not read the order is answered with it at none.
+     */
+    private const SPELLED = ['/Orders/17', '/orders//17', '/orders/17/', '/orders/17/items', '/orders/17;v=1', '/orders/18/../17', '/orders/18%2F..%2F17', '/orders/017', '/index.php/orders/17', '/orders/%31%37'];
 
     /** @return iterable<string, array{string}> */
     public static function sites(): iterable
@@ -89,6 +96,71 @@ final class SitesTest extends TestCase
         $check = $this->check();
         [$code, $said] = (new Site($name, 'on'))->checked($check);
         self::assertSame(0, $code, $said);
+    }
+
+    #[DataProvider('sites')]
+    public function testBehindAWallForSingleOrdersOnlyItsOwnerAndTheStaffAreAnsweredAtOne(string $name): void
+    {
+        $site = new Site($name, 'on');
+        [$customer, $another, $staff] = [$site->cookie('customer'), $site->cookie('another'), $site->cookie('staff')];
+        $answer = static fn (array $got): array => [$got['status'], $got['body'], $got['caches'], $got['location']];
+        // Another customer and a stranger are answered at an order as at
+        // a number no order has, and no cache between may keep it.
+        foreach ([$another, null] as $caller) {
+            $missing = $site->asked(\NO_ORDERS[0], $caller);
+            self::assertSame([404, ['no-store', 'private'], null], [$missing['status'], $missing['caches'], $missing['location']], $site->log());
+            self::assertSame($answer($missing), $answer($site->asked('/orders/17', $caller)));
+        }
+        // Each owner is answered with their own order, and so are the staff.
+        foreach ([['/orders/17', $customer, 'order A-1042'], ['/orders/18', $another, 'order B-2001'], ['/orders/17', $staff, 'order A-1042']] as [$path, $caller, $said]) {
+            $got = $site->asked($path, $caller);
+            self::assertSame([200, $said], [$got['status'], $got['body']], $path . $site->log());
+        }
+        // The owner at a number no order has is answered as anybody is there.
+        self::assertSame($answer($site->asked(\NO_ORDERS[0], $another)), $answer($site->asked(\NO_ORDERS[0], $customer)));
+        // However an order's address is written, whoever may not read
+        // the order is told that nothing is there. Its owner and the
+        // staff are answered with that order or told the same: never
+        // with another order.
+        foreach (self::SPELLED as $path) {
+            foreach ([$another, null] as $caller) {
+                $got = $site->asked($path, $caller);
+                self::assertSame(404, $got['status'], $path);
+                self::assertStringNotContainsString('order ', $got['body'], $path);
+            }
+            foreach ([$customer, $staff] as $caller) {
+                $got = $site->asked($path, $caller);
+                self::assertContains([$got['status'], $got['body']], [[200, 'order A-1042'], [404, $got['body']]], $path);
+                self::assertStringNotContainsString('B-2001', $got['body'], $path);
+            }
+        }
+        // The list of one's own orders is the site's, and not the wall's.
+        $list = $site->asked('/orders', $customer);
+        self::assertSame([200, 'your orders'], [$list['status'], $list['body']]);
+        self::assertSame(401, $site->asked('/orders')['status']);
+    }
+
+    #[DataProvider('sites')]
+    public function testBehindAWallForSingleOrdersTheCheckFindsNothingThatTellsWhicheverCustomerAsks(string $name): void
+    {
+        $check = $this->check();
+        $site = new Site($name, 'on');
+        foreach ([['17', 'customer', 'another'], ['18', 'another', 'customer']] as [$number, $owner, $other]) {
+            [$code, $said] = $site->checkedAtAnOrder($check, $number, $owner, $other);
+            self::assertSame(0, $code, $said);
+            self::assertStringContainsString("what the staff are answered at /orders/$number shows what it was said to", $said);
+            // What an order says is written nowhere.
+            self::assertStringNotContainsString(\ORDERS[$number][1], $said);
+        }
+    }
+
+    #[DataProvider('sites')]
+    public function testWithNoWallTheCheckFailsAtAnOrder(string $name): void
+    {
+        $check = $this->check();
+        [$code, $said] = (new Site($name, 'off'))->checkedAtAnOrder($check, '17', 'customer', 'another');
+        self::assertSame(1, $code, $said);
+        self::assertStringContainsString('a customer is answered 200 at /orders/17: it is served to whoever asks', $said);
     }
 
     #[DataProvider('sites')]

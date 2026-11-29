@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 // A small site on Laravel: a page, an account, Laravel's own sign-in,
-// and routes for the staff, one of them with a parameter. `WALL=on`
-// stands the wall before them; anything else runs it with none there,
+// routes for the staff, one of them with a parameter, and each
+// customer's order. `WALL=on` stands a wall before the staff's routes
+// and one before single orders; anything else runs it with none there,
 // as Laravel is installed.
 
 use App\Auth\Users;
+use App\Http\Middleware\OrdersWall;
 use App\Http\Middleware\StaffWall;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -17,6 +19,8 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
+
+require_once __DIR__ . '/../../who.php';
 
 $app = Application::configure(basePath: dirname(__DIR__))
     // `/up` is a route that keeps no session, as one for a machine does.
@@ -31,6 +35,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         }
         if (getenv('WALL') === 'on') {
             $middleware->append(StaffWall::class);
+            $middleware->append(OrdersWall::class);
         }
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -30,6 +30,13 @@ final class Part
 
     private readonly ?string $below;
 
+    /**
+     * The pattern as it is tried: in either case. A path is read in
+     * small letters, so a pattern with a capital would fit nothing as
+     * it is written, and its wall would keep nothing.
+     */
+    private readonly ?string $tried;
+
     /** @var callable(mixed): mixed */
     private readonly mixed $allow;
 
@@ -42,12 +49,12 @@ final class Part
      *     whole of a site.
      * @param ?string $match A pattern for the paths that are kept, in
      *     its place, as preg_match takes one. It is tried on every
-     *     place a path stands at, in its plain form.
+     *     place a path stands at, in its plain form and in either case.
      * @param callable(mixed): mixed $allow The site's own decision.
      * @param callable(Throwable): void $report Is told what went wrong
      *     in the owner's code, where the wall goes on without it.
      */
-    public function __construct(?string $under, private readonly ?string $match, callable $allow, callable $report)
+    public function __construct(?string $under, ?string $match, callable $allow, callable $report)
     {
         if (($under === null) === ($match === null)) {
             throw new InvalidArgumentException('a wall keeps what is under a path, or what fits a pattern');
@@ -65,6 +72,7 @@ final class Part
         if ($match !== null && self::body($match) === '') {
             throw new InvalidArgumentException('the pattern of a wall names nothing: the whole of a site is under `/`');
         }
+        $this->tried = $match === null ? null : $match . 'i';
         $this->base = $under === null ? null : rtrim(Paths::plain($under), '/');
         $this->below = $under === null ? null : $this->base . '/';
         $this->allow = $allow;
@@ -153,11 +161,11 @@ final class Part
 
     private function holds(string $place): bool
     {
-        if ($this->match !== null) {
+        if ($this->tried !== null) {
             // Where the engine gives up on the pattern it says neither
             // that the place fits nor that it does not, and the place
             // is kept: only a place that does not fit is outside.
-            return preg_match($this->match, $place) !== 0;
+            return preg_match($this->tried, $place) !== 0;
         }
 
         return $place === $this->base || str_starts_with($place, $this->below);

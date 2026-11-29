@@ -6,6 +6,8 @@ namespace SitePaths\Sites;
 
 use RuntimeException;
 
+require_once __DIR__ . '/../who.php';
+
 /** One of the small sites behind PHP's own server, for as long as a test asks it. */
 final class Site
 {
@@ -122,14 +124,15 @@ final class Site
     }
 
     /**
-     * What a caller sends who signed in as the staff or as a customer.
+     * What a caller sends who signed in as the staff, as a customer or
+     * as another customer.
      * The site on Laravel signs a caller in to its own session; the
      * others read the cookie as it is.
      */
     public function cookie(string $who): string
     {
         if ($this->name !== 'laravel') {
-            return "session=of-" . ($who === 'staff' ? 'the-staff' : 'a-customer');
+            return 'session=of-' . ['staff' => 'the-staff', 'customer' => 'a-customer', 'another' => 'another-customer'][$who];
         }
         foreach ($this->asked("/sign-in/$who")['cookies'] as $cookie) {
             if (str_contains($cookie, 'session=')) {
@@ -167,6 +170,28 @@ final class Site
             array_push($told, '--has', $route);
         }
         $environment = getenv() + ['WALL_STAFF' => 'cookie: ' . $this->cookie('staff'), 'WALL_CUSTOMER' => 'cookie: ' . $this->cookie('customer')];
+        $run = proc_open([...$check, ...$told], [['file', '/dev/null', 'r'], ['pipe', 'w'], ['redirect', 1]], $pipes, null, $environment);
+        $said = (string) stream_get_contents($pipes[1]);
+
+        return [proc_close($run), $said];
+    }
+
+    /**
+     * Runs the check at one customer's order, held against numbers no
+     * order has: its owner as the caller who is let in, the other
+     * customer as the one who is not.
+     *
+     * @param list<string> $check The command of the check.
+     * @return array{int, string}
+     */
+    public function checkedAtAnOrder(array $check, string $number, string $owner, string $other): array
+    {
+        $told = ['--url', $this->address(), '--under', '/orders', '--customer-can', '/account', '--rounds', '8', '--timing', 'warn',
+            '--has', "/orders/$number", '--shows', ORDERS[$number][1]];
+        foreach (NO_ORDERS as $name) {
+            array_push($told, '--has-not', $name);
+        }
+        $environment = getenv() + ['WALL_STAFF' => 'cookie: ' . $this->cookie($owner), 'WALL_CUSTOMER' => 'cookie: ' . $this->cookie($other)];
         $run = proc_open([...$check, ...$told], [['file', '/dev/null', 'r'], ['pipe', 'w'], ['redirect', 1]], $pipes, null, $environment);
         $said = (string) stream_get_contents($pipes[1]);
 

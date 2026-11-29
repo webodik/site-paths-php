@@ -10,8 +10,9 @@ use Illuminate\Contracts\Auth\UserProvider;
 
 /**
  * The users of the small site, in place of a table of them: the first
- * is of the staff and the second a customer. Laravel's own sign-in asks
- * it who a session's or a remembered caller's user is.
+ * is of the staff, the second a customer and the third another
+ * customer. Laravel's own sign-in asks it who a session's or a
+ * remembered caller's user is.
  */
 final class Users implements UserProvider
 {
@@ -19,7 +20,7 @@ final class Users implements UserProvider
     {
         $id = (int) $identifier;
 
-        return in_array($id, [1, 2], true)
+        return in_array($id, [1, 2, 3], true)
             ? new GenericUser(['id' => $id, 'is_staff' => $id === 1, 'password' => '', 'remember_token' => "remembered-$id"])
             : null;
     }
