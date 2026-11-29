@@ -264,6 +264,38 @@ share, in [`tests/vectors`](tests/vectors): how a path reads however it
 is spelled, and which paths a wall keeps. They are copies of
 [the lists beside the other walls](https://github.com/webodik/toller-web/tree/main/vectors).
 
+## What it costs
+
+A wall reads the path of every request, and for a request outside its
+part that is all it does. Measured on PHP 8.5 on an Apple M4 Max, in
+millionths of a second, with a site behind that does nothing, so that
+the time is the wall's own:
+
+| A request | PSR-15 | Laravel |
+| --- | --- | --- |
+| outside the part | 1.1 µs | 0.9 µs |
+| in the part, from the staff, who are let in | 1.1 µs | 65 µs |
+| in the part, from a caller who is kept out | 2.8 µs | 138 µs |
+| with a path of 8 KB of escapes | 13 µs | |
+| with a path of 64 long segments | 12 µs | |
+
+The last two are the addresses that cost a wall the most. It reads no
+path further than 64 segments, so a longer one costs no more. On Laravel the time for a request
+that asks for the part is mostly Laravel's: for the staff the wall
+reads the session that Laravel reads again in its turn, and whoever is
+kept out is answered with the page Laravel makes for a missing path.
+
+To measure it on your machine, in a copy of this repository:
+
+```sh
+composer install && composer install -d sites/laravel
+php bench/run.php
+```
+
+Every commit is measured against the last release, both on the same
+machine in the same run, and one that is slower fails, so that none
+such is tagged (`bench/compare.js`).
+
 ## What it was tried on
 
 PHP 8.2 to 8.6 for the package by itself. Before Laravel 12 and 13 on
@@ -271,8 +303,12 @@ PHP 8.2 to 8.6 and Slim 4 on PHP 8.2 to 8.5, where Slim installs, each
 behind PHP's own web server and asked by the check as a stranger, a
 customer and the staff: without the wall the check fails, with it the
 check passes. On Laravel the staff sign in with Laravel's own sign-in,
-to its own session. It was not put behind nginx, Apache or a CDN here,
-and not before Symfony or Mezzio.
+to its own session. In the worker of Laravel Octane, which stays up
+from one request to the next, the staff and a stranger were answered
+in turn two hundred times, and each as they should be: that was
+Octane's own worker with the stand-in for a server that Octane ships,
+and no server of Octane's itself. It was not put behind nginx, Apache
+or a CDN here, and not before Symfony or Mezzio.
 
 ## The other walls, and being told
 
@@ -297,6 +333,9 @@ SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.4 site-paths-check" vendor/
 ```
 
 ## Changes
+
+**v0.1.2.** A wall takes a little less of a request. Nothing that a
+wall keeps or answers has changed.
 
 **v0.1.1.** A pattern that names nothing, such as `'~~'`, is refused
 when the wall is made. A `missing` that returns what is no response is

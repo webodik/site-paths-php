@@ -1,7 +1,9 @@
 # Runs the package's tests on every line of PHP it says it runs on: the
 # reading of a path, the wall for PSR-15 by itself, and each wall
 # before a real framework behind PHP's own web server, asked by the
-# check.
+# check. And measures what each wall takes of a request against the last
+# release: a release of this package is a tag and nothing more, so
+# every commit is measured before one is tagged.
 name: php
 
 on:
@@ -68,3 +70,27 @@ jobs:
         run: vendor/bin/phpunit -c sites
       - if: matrix.sites == 'Laravel'
         run: vendor/bin/phpunit -c sites --filter Laravel
+
+  speed:
+    name: No slower than the last release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # The last release is a tag, which is checked out beside this
+          # commit and measured on the same machine.
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.5"
+          coverage: none
+      # The wall for Laravel is measured in the small site on Laravel,
+      # so both are installed: here, and by the same commands in the
+      # last release's folder before it is measured.
+      - run: composer install --no-interaction --no-progress
+      - run: composer install --no-interaction --no-progress --working-dir sites/laravel
+      # Node.js, which is on the runner, runs what compares the two.
+      - run: >-
+          node bench/compare.js --tags 'v*' --require-release
+          --prepare 'composer install --no-interaction --no-progress && composer install --no-interaction --no-progress --working-dir sites/laravel'
+          -- php bench/run.php

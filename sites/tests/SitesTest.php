@@ -29,6 +29,12 @@ final class SitesTest extends TestCase
     /** Dots where a route has a parameter, written as a browser would not. */
     private const DOTS = ['/admin/..', '/admin/%2e%2e', '/admin/%2e%2e/users', '/admin/.%2E/users', '/admin/..;/users', '/x/../admin/%2e%2e/users'];
 
+    /**
+     * The staff's routes asked with the whole address, as a proxy is
+     * asked: a server finds the route by the path in it all the same.
+     */
+    private const WHOLE = ['http://shop.internal/admin/users', 'http://shop.internal/admin/%2e%2e/users'];
+
     /** @return iterable<string, array{string}> */
     public static function sites(): iterable
     {
@@ -60,7 +66,7 @@ final class SitesTest extends TestCase
         $missing = $site->asked('/admin/qzvkp');
         self::assertSame([404, ['no-store', 'private'], null], [$missing['status'], $missing['caches'], $missing['location']], $site->log());
         $answer = static fn (array $got): array => [$got['status'], $got['body'], $got['caches'], $got['location']];
-        foreach (['/admin/users', '/admin/x/users', '/admin/users/', ...self::DOTS] as $path) {
+        foreach (['/admin/users', '/admin/x/users', '/admin/users/', ...self::DOTS, ...self::WHOLE] as $path) {
             self::assertSame($answer($missing), $answer($site->asked($path)), $path);
         }
         self::assertSame($answer($missing), $answer($site->asked('/admin/users', $site->cookie('customer'))));

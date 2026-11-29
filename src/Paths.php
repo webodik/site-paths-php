@@ -55,7 +55,8 @@ final class Paths
         $stood = [];
         $segments = 0;
         foreach (explode('/', $merged) as $segment) {
-            $piece = explode(';', $segment, 2)[0];
+            $parameters = strpos($segment, ';');
+            $piece = $parameters === false ? $segment : substr($segment, 0, $parameters);
             if ($piece === '') {
                 continue;
             }

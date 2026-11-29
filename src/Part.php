@@ -25,7 +25,10 @@ final class Part
     /** The wall's own answer for a caller who is kept out. */
     public const NOTHING_THERE = "Not Found\n";
 
+    /** The plain form of the start, without the slash it may end with, and with it. */
     private readonly ?string $base;
+
+    private readonly ?string $below;
 
     /** @var callable(mixed): mixed */
     private readonly mixed $allow;
@@ -63,6 +66,7 @@ final class Part
             throw new InvalidArgumentException('the pattern of a wall names nothing: the whole of a site is under `/`');
         }
         $this->base = $under === null ? null : rtrim(Paths::plain($under), '/');
+        $this->below = $under === null ? null : $this->base . '/';
         $this->allow = $allow;
         $this->report = $report;
     }
@@ -122,7 +126,8 @@ final class Part
      */
     public static function sent(string $target): ?string
     {
-        $path = explode('?', $target, 2)[0];
+        $query = strpos($target, '?');
+        $path = $query === false ? $target : substr($target, 0, $query);
         if (str_starts_with($path, '/')) {
             return $path;
         }
@@ -155,6 +160,6 @@ final class Part
             return preg_match($this->match, $place) !== 0;
         }
 
-        return $place === $this->base || str_starts_with($place, $this->base . '/');
+        return $place === $this->base || str_starts_with($place, $this->below);
     }
 }
