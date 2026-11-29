@@ -81,8 +81,15 @@ keeps everybody out, your staff among them, so give it what one of the
 staff sends:
 
 ```sh
-WALL_STAFF="cookie: laravel_session=..." npx -p site-paths site-paths-check --url https://staging.shop.example --under /admin --has /admin/reports
+WALL_STAFF="cookie: laravel_session=..." npx -p site-paths@0.1.6 site-paths-check --url https://staging.shop.example --under /admin --has /admin/reports
 ```
+
+The version is named so that what is given a session of your staff's
+is a version you chose, and not whichever is the newest that day. Make
+that session for the check alone, on a preview and not on the site
+your customers use, and let it run out soon. What the check writes
+names the routes you asked it for and says what tells them, so run it
+where the log is yours alone to read.
 
 ## What a wall keeps
 
@@ -329,7 +336,7 @@ That much fetches nothing but the packages Composer names. With the
 check named, each site is asked by it as well, which needs Node.js:
 
 ```sh
-SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.4 site-paths-check" vendor/bin/phpunit -c sites
+SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.6 site-paths-check" vendor/bin/phpunit -c sites
 ```
 
 ## Changes
