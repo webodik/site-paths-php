@@ -55,6 +55,11 @@ function order_for(?string $who, string $number): ?array
  */
 function may_read_order(?string $who, string $path): bool
 {
+    // A site that is told its store is down cannot say whose an order
+    // is.
+    if (getenv('STORE') === 'down') {
+        throw new RuntimeException('the store is down');
+    }
     if (preg_match('~^/orders/(\d+)$~D', $path, $found) !== 1 || ! array_key_exists($found[1], ORDERS)) {
         return false;
     }

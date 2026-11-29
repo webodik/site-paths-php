@@ -18,7 +18,7 @@ require_once __DIR__ . '/Site.php';
  * `SITE_PATHS_CHECK` names it, with its version, so that the tests
  * fetch and run nothing by themselves:
  *
- *     SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.9 site-paths-check" vendor/bin/phpunit -c sites
+ *     SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.10 site-paths-check" vendor/bin/phpunit -c sites
  *
  * Where it is not named, the tests that need it are skipped, except
  * where the tests run for everybody (`CI` is set): there it has to be
@@ -170,6 +170,25 @@ final class SitesTest extends TestCase
         [$code, $said] = (new Site($name, 'off'))->checked($check);
         self::assertSame(1, $code, $said);
         self::assertStringContainsString('FAIL', $said);
+    }
+
+    #[DataProvider('sites')]
+    public function testWhereTheStoreCannotBeAskedAWallForSingleOrdersGivesTheSitesOwnAnswerForThat(string $name): void
+    {
+        // The site's rule for whose an order is fails, as where its
+        // store does not answer.
+        $site = new Site($name, 'on', ['STORE' => 'down']);
+        foreach ([$site->cookie('customer'), $site->cookie('another')] as $caller) {
+            // An order that is theirs, one that is another's and a
+            // number no order has: each is answered that it cannot be
+            // said just now, and by no cache kept.
+            foreach (['/orders/17', '/orders/18', \NO_ORDERS[0]] as $path) {
+                $got = $site->asked($path, $caller);
+                self::assertSame([503, 'try again in a moment', ['no-store', 'private']], [$got['status'], $got['body'], $got['caches']], $path . $site->log());
+            }
+        }
+        // What no wall keeps is the site's, as ever.
+        self::assertSame(200, $site->asked('/')['status']);
     }
 
     public function testLaravelFindsARouteByMoreThanOneSpellingAndTheWallKeepsEach(): void

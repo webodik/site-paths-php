@@ -81,7 +81,7 @@ keeps everybody out, your staff among them, so give it what one of the
 staff sends:
 
 ```sh
-WALL_STAFF="cookie: laravel_session=..." npx -p site-paths@0.1.9 site-paths-check --url https://staging.shop.example --under /admin --has /admin/reports
+WALL_STAFF="cookie: laravel_session=..." npx -p site-paths@0.1.10 site-paths-check --url https://staging.shop.example --under /admin --has /admin/reports
 ```
 
 The version is named so that what is given a session of your staff's
@@ -293,9 +293,32 @@ the rule reads the path from `$request->getUri()->getPath()`.
   differ: a stranger is then answered by your route at a number no
   order has, and by the wall at an order.
 - **It asks your store at every request for a record,** let in or not.
-  Ask for the record and its owner in one question, so that an order
+  Ask whether this caller has a record of that number, in one question
+  over an index of both, and not whose the record is: then an order
   that is another's and a number no order has go the same way through
-  the store. The check measures whether the time tells.
+  the store. Asked whose it is, PostgreSQL answered another's order
+  three millionths of a second later, which showed in forty thousand
+  answers of each; asked the first way, nothing showed
+  ([measured](https://github.com/webodik/toller-web/blob/main/docs/public-routes.md#a-record-that-belongs-to-somebody)).
+  The check sees a fifth of a millisecond.
+- **A rule that fails is a no, unless you say otherwise.** A rule
+  that throws keeps the caller out, the record's owner among them:
+  while your store is down, an owner is answered as for a record that
+  is not there. `undecided` is your answer for that in its place, a
+  page that says to try again:
+
+  ```php
+  // On Laravel. For PSR-15, a response of your framework's with the same.
+  undecided: static fn (): Response => new Response('Try again in a moment', 503),
+  ```
+
+  It tells nothing of which records there are only where the rule
+  fails alike for a record that is there and one that is not, as a
+  rule does that asks the store one thing by the caller and the
+  number. A rule that fails for some records and not for others says
+  by that answer which they are. And where such a wall stands inside
+  a part that another wall keeps, have the part's wall asked first, so
+  that a stranger is kept out of the part before this rule is asked.
 - **Whoever is signed out is answered as for a record that is not
   there,** and is not sent to sign in: an answer that says "sign in"
   at an order's address says that the order is there.
@@ -308,6 +331,13 @@ The check holds a record against a number that no record has, which
 you name, and is told what the record says:
 [the check, for a record](https://github.com/webodik/toller-web/tree/main/js#the-check).
 
+**What else a route for everybody gives away** is asked by the same
+check, of a site in any language: a form that says who has an account,
+the staff's password being taken where everybody signs in, and text
+that is answered with a fault. What mends each, a field the form does
+not declare, and what a public route's connection may read, are in
+[What a route for everybody gives away](https://github.com/webodik/toller-web/blob/main/docs/public-routes.md).
+
 ## Options
 
 | Option | |
@@ -316,6 +346,7 @@ you name, and is told what the record says:
 | `match` | A pattern for the paths that are kept, in place of `under`, as `preg_match` takes one: `'~^/(en\|de)/admin(/\|$)~'` for a part under each language. It is tried in either case, as a path is read. A path the pattern cannot be tried on is kept |
 | `allow` | Your decision, given the request. Only `true` lets a caller in: anything else keeps the caller out, and so does whatever goes wrong in it, a mistake such as a class that was not imported too. What went wrong is reported: on Laravel as Laravel reports any failure, for PSR-15 to PHP's log. It is not cut short, so give what it asks a time limit of its own |
 | `missing` | What answers a caller who is kept out: given the request, it returns a response. It is not your site: nothing that is kept out is passed on to it. Where it fails or returns no response, the wall answers as it does without it: Laravel's own page for a missing path, or for PSR-15 a plain `404`. What went wrong is reported as for `allow` |
+| `undecided` | For a wall with `match`: what answers where your decision could not be had, since `allow` failed, as a page that says to try again (`503`): given the request, it returns a response. Left out, such a caller is kept out as any other. Under a part it is refused: there it would say that the part is kept. Where it fails or returns no response, the caller is kept out. Whatever answers, no cache may keep it |
 
 A wall cannot be made with no part or two, with a start or a pattern
 that names nothing, or with no `allow`: a wall that keeps nothing, or
@@ -403,10 +434,18 @@ That much fetches nothing but the packages Composer names. With the
 check named, each site is asked by it as well, which needs Node.js:
 
 ```sh
-SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.9 site-paths-check" vendor/bin/phpunit -c sites
+SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.10 site-paths-check" vendor/bin/phpunit -c sites
 ```
 
 ## Changes
+
+**v0.1.4.** A wall with a pattern may be given an answer for a
+decision that could not be had (`undecided`): where `allow` fails, it
+is given in place of the answer that nothing is there, so that the
+owner of a record is not told that it is gone while the store is down.
+It is kept by no cache. Left out, a wall does as it did. The README
+says how a rule for a record asks its store, and where to read what
+else a route for everybody gives away.
 
 **v0.1.3.** A wall's pattern is tried in either case. A path is read in
 small letters, so a pattern with a capital letter in it fitted nothing,

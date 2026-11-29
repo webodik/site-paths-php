@@ -50,6 +50,9 @@ class Wall
     /** @var null|callable(Request): mixed */
     private readonly mixed $missing;
 
+    /** @var null|callable(Request): mixed */
+    private readonly mixed $undecided;
+
     /**
      * @param callable(Request): mixed $allow The site's own decision:
      *     given the request, it answers true for a caller who is let
@@ -67,13 +70,30 @@ class Wall
      *     Left out, and where it fails or returns none, the site's own
      *     page for a path it does not have is answered, as Laravel
      *     makes it.
+     * @param null|callable(Request): mixed $undecided
+     *     For a wall with a pattern: answers where the decision could
+     *     not be had, since $allow failed, as a page that says to try
+     *     again. Left out, such a caller is kept out as one who was not
+     *     let in, and the owner of a record is answered that it is not
+     *     there. It tells nothing of what is there only where $allow
+     *     fails alike for what is there and what is not. Under a part
+     *     it would say that the part is kept, and is not taken. Where
+     *     it fails or returns no response, the caller is kept out.
+     *     Whatever answers, the answer says that no cache may keep it.
      */
-    public function __construct(callable $allow, ?string $under = null, ?string $match = null, ?callable $missing = null)
-    {
+    public function __construct(
+        callable $allow,
+        ?string $under = null,
+        ?string $match = null,
+        ?callable $missing = null,
+        ?callable $undecided = null,
+    ) {
         $this->part = new Part($under, $match, $allow, static function (Throwable $failed): void {
             Container::getInstance()->make(ExceptionHandler::class)->report($failed);
         });
+        Part::checkUndecided($undecided, $match);
         $this->missing = $missing;
+        $this->undecided = $undecided;
     }
 
     /** @param Closure(Request): Response $next */
@@ -99,10 +119,16 @@ class Wall
             return $next($request);
         }
         $this->knowsWhoIsSignedIn($request);
-        if ($this->part->allows($request)) {
+        $letIn = $this->part->decides($request);
+        if ($letIn === true) {
             return $next($request);
         }
-        $answer = $this->refuse($request);
+        // A decision that could not be had is answered by the owner's
+        // own answer for that, where there is one and it answers.
+        $answer = $letIn === null && $this->undecided !== null
+            ? $this->answeredBy($this->undecided, 'what answers where a decision could not be had', $request)
+            : null;
+        $answer ??= $this->refuse($request);
         // Whoever made the answer, no cache between may keep it.
         $answer->headers->set('Cache-Control', Part::KEPT_BY_NO_CACHE);
 
@@ -150,19 +176,36 @@ class Wall
     }
 
     /** Answers a caller who is kept out, whatever goes wrong in it. */
+    /**
+     * What a function of the owner's answers with, or nothing where it
+     * fails or returns no response, which is reported.
+     *
+     * @param callable(Request): mixed $own
+     */
+    private function answeredBy(callable $own, string $what, Request $request): ?Response
+    {
+        try {
+            $answer = $own($request);
+        } catch (Throwable $failed) {
+            $this->part->failed($failed);
+
+            return null;
+        }
+        if ($answer instanceof Response) {
+            return $answer;
+        }
+        $this->part->failed(new UnexpectedValueException($what . ' returned no response'));
+
+        return null;
+    }
+
     private function refuse(Request $request): Response
     {
         if ($this->missing !== null) {
-            try {
-                $answer = ($this->missing)($request);
-            } catch (Throwable $failed) {
-                $this->part->failed($failed);
-                $answer = null;
-            }
-            if ($answer instanceof Response) {
+            $answer = $this->answeredBy($this->missing, 'what answers a caller who is kept out', $request);
+            if ($answer !== null) {
                 return $answer;
             }
-            $this->part->failed(new UnexpectedValueException('what answers a caller who is kept out returned no response'));
         }
 
         // The page Laravel itself makes where no route is found.

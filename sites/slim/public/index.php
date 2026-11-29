@@ -49,6 +49,13 @@ if (getenv('WALL') === 'on') {
         missing: static function (ServerRequestInterface $request) use (&$errors): ResponseInterface {
             return $errors->handleException($request, new HttpNotFoundException($request));
         },
+        // Where the rule could not be asked: to try again.
+        undecided: static function () use ($app): ResponseInterface {
+            $answer = $app->getResponseFactory()->createResponse(503);
+            $answer->getBody()->write('try again in a moment');
+
+            return $answer;
+        },
     ));
 }
 $errors = $app->addErrorMiddleware(false, true, true);

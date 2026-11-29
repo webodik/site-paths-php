@@ -109,12 +109,35 @@ final class Part
      */
     public function allows(mixed $request): bool
     {
+        return $this->decides($request) === true;
+    }
+
+    /**
+     * What the site's own decision came to: true for a caller who is
+     * let in, false for one who is not, and null where it could not be
+     * had, since it failed. What went wrong is reported.
+     */
+    public function decides(mixed $request): ?bool
+    {
         try {
             return ($this->allow)($request) === true;
         } catch (Throwable $failed) {
             $this->failed($failed);
 
-            return false;
+            return null;
+        }
+    }
+
+    /**
+     * What answers where a decision could not be had is for a wall
+     * with a pattern: under a part it would say that the part is kept.
+     */
+    public static function checkUndecided(?callable $undecided, ?string $match): void
+    {
+        if ($undecided !== null && $match === null) {
+            throw new InvalidArgumentException(
+                'an answer for a decision that could not be had is for a wall with a pattern: under a part it would say that the part is kept'
+            );
         }
     }
 

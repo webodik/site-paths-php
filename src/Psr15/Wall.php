@@ -41,6 +41,9 @@ final class Wall implements MiddlewareInterface
     /** @var null|callable(ServerRequestInterface): mixed */
     private readonly mixed $missing;
 
+    /** @var null|callable(ServerRequestInterface): mixed */
+    private readonly mixed $undecided;
+
     /**
      * @param ResponseFactoryInterface $responses Makes the wall's own
      *     answer.
@@ -61,6 +64,16 @@ final class Wall implements MiddlewareInterface
      *     path it does not have. It is not the site: nothing that is
      *     kept out is passed on to the site. Where it fails or returns
      *     no response, the bare 404 is answered.
+     * @param null|callable(ServerRequestInterface): mixed $undecided
+     *     For a wall with a pattern: answers where the decision could
+     *     not be had, since $allow failed, as a page that says to try
+     *     again. Left out, such a caller is kept out as one who was not
+     *     let in, and the owner of a record is answered that it is not
+     *     there. It tells nothing of what is there only where $allow
+     *     fails alike for what is there and what is not. Under a part
+     *     it would say that the part is kept, and is not taken. Where
+     *     it fails or returns no response, the caller is kept out.
+     *     Whatever answers, the answer says that no cache may keep it.
      */
     public function __construct(
         private readonly ResponseFactoryInterface $responses,
@@ -68,11 +81,14 @@ final class Wall implements MiddlewareInterface
         ?string $under = null,
         ?string $match = null,
         ?callable $missing = null,
+        ?callable $undecided = null,
     ) {
         $this->part = new Part($under, $match, $allow, static function (Throwable $failed): void {
             error_log('A wall went on without its owner\'s code, which failed: ' . $failed);
         });
+        Part::checkUndecided($undecided, $match);
         $this->missing = $missing;
+        $this->undecided = $undecided;
     }
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -98,28 +114,54 @@ final class Wall implements MiddlewareInterface
                 $spelled[] = $sent;
             }
         }
-        if (! $this->part->covers(...$spelled) || $this->part->allows($request)) {
+        if (! $this->part->covers(...$spelled)) {
             return $handler->handle($request);
         }
+        $letIn = $this->part->decides($request);
+        if ($letIn === true) {
+            return $handler->handle($request);
+        }
+        // A decision that could not be had is answered by the owner's
+        // own answer for that, where there is one and it answers.
+        $answer = $letIn === null && $this->undecided !== null
+            ? $this->answeredBy($this->undecided, 'what answers where a decision could not be had', $request)
+            : null;
 
         // Whoever made the answer, no cache between may keep it.
-        return $this->refuse($request)->withHeader('Cache-Control', Part::KEPT_BY_NO_CACHE);
+        return ($answer ?? $this->refuse($request))->withHeader('Cache-Control', Part::KEPT_BY_NO_CACHE);
+    }
+
+    /**
+     * What a function of the owner's answers with, or nothing where it
+     * fails or returns no response, which is reported.
+     *
+     * @param callable(ServerRequestInterface): mixed $own
+     */
+    private function answeredBy(callable $own, string $what, ServerRequestInterface $request): ?ResponseInterface
+    {
+        try {
+            $answer = $own($request);
+        } catch (Throwable $failed) {
+            $this->part->failed($failed);
+
+            return null;
+        }
+        if ($answer instanceof ResponseInterface) {
+            return $answer;
+        }
+        $this->part->failed(new UnexpectedValueException($what . ' returned no response'));
+
+        return null;
     }
 
     /** Answers a caller who is kept out, whatever goes wrong in it. */
     private function refuse(ServerRequestInterface $request): ResponseInterface
     {
         if ($this->missing !== null) {
-            try {
-                $answer = ($this->missing)($request);
-            } catch (Throwable $failed) {
-                $this->part->failed($failed);
-                $answer = null;
-            }
-            if ($answer instanceof ResponseInterface) {
+            $answer = $this->answeredBy($this->missing, 'what answers a caller who is kept out', $request);
+            if ($answer !== null) {
                 return $answer;
             }
-            $this->part->failed(new UnexpectedValueException('what answers a caller who is kept out returned no response'));
         }
         $answer = $this->responses->createResponse(404)
             ->withHeader('Content-Type', 'text/plain; charset=utf-8')

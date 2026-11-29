@@ -69,7 +69,17 @@ final class Psr15WallTest extends TestCase
         $as = fn (?string $who): ResponseInterface => $staff->process((new ServerRequest('GET', '/admin/users'))->withAttribute('who', $who), $this->site());
         self::assertSame('site /admin/users', (string) $as('staff')->getBody());
         self::assertSame(404, $as('customer')->getStatusCode());
-        self::assertSame(404, $this->asked($this->wall(under: '/admin', allow: static fn () => throw new \RuntimeException('the session store is down')), '/admin/users')->getStatusCode());
+        // What goes wrong in it keeps the caller out, and is written
+        // to PHP's log.
+        $log = tempnam(sys_get_temp_dir(), 'log');
+        $before = ini_set('error_log', $log);
+        try {
+            self::assertSame(404, $this->asked($this->wall(under: '/admin', allow: static fn () => throw new \RuntimeException('the session store is down')), '/admin/users')->getStatusCode());
+            self::assertStringContainsString('the session store is down', (string) file_get_contents($log));
+        } finally {
+            ini_set('error_log', (string) $before);
+            unlink($log);
+        }
     }
 
     public function testACallerWhoIsKeptOutIsAnsweredByTheSitesOwnPageAndTheSiteIsNotAsked(): void
@@ -84,13 +94,52 @@ final class Psr15WallTest extends TestCase
         // Whatever the page says of a cache, no cache between may keep it.
         self::assertSame('private, no-store', $there->getHeaderLine('Cache-Control'));
         // A page that fails, and one that is no answer, are answered for with the wall's own.
-        foreach ([static fn () => throw new \RuntimeException('the page could not be made'), static fn (): string => 'nothing here'] as $failing) {
-            $answer = $this->asked($this->wall(under: '/admin', missing: $failing), '/admin/users');
-            self::assertSame([404, "Not Found\n", 'private, no-store'], [$answer->getStatusCode(), (string) $answer->getBody(), $answer->getHeaderLine('Cache-Control')]);
+        $log = tempnam(sys_get_temp_dir(), 'log');
+        $before = ini_set('error_log', $log);
+        try {
+            foreach ([static fn () => throw new \RuntimeException('the page could not be made'), static fn (): string => 'nothing here'] as $failing) {
+                $answer = $this->asked($this->wall(under: '/admin', missing: $failing), '/admin/users');
+                self::assertSame([404, "Not Found\n", 'private, no-store'], [$answer->getStatusCode(), (string) $answer->getBody(), $answer->getHeaderLine('Cache-Control')]);
+            }
+        } finally {
+            ini_set('error_log', (string) $before);
+            unlink($log);
         }
         // A question without a body is answered without one.
         $head = $this->asked($this->wall(under: '/admin'), '/admin/users', 'HEAD');
         self::assertSame([404, '', '10'], [$head->getStatusCode(), (string) $head->getBody(), $head->getHeaderLine('Content-Length')]);
+    }
+
+    public function testWhereTheDecisionCouldNotBeHadAWallWithAPatternGivesItsOwnersOwnAnswerForThat(): void
+    {
+        $log = tempnam(sys_get_temp_dir(), 'log');
+        $before = ini_set('error_log', $log);
+        try {
+            $single = '~^/orders/[^/]+$~';
+            $tryAgain = static fn (): ResponseInterface => new Response(503, ['Cache-Control' => 'public, max-age=60', 'Retry-After' => '5'], 'try again in a moment');
+            $down = static fn () => throw new \RuntimeException('the store is down');
+            $answer = $this->asked($this->wall(match: $single, allow: $down, undecided: $tryAgain), '/orders/17');
+            self::assertSame(
+                [503, 'try again in a moment', 'private, no-store', '5'],
+                [$answer->getStatusCode(), (string) $answer->getBody(), $answer->getHeaderLine('Cache-Control'), $answer->getHeaderLine('Retry-After')]
+            );
+            self::assertSame(0, $this->reached);
+            self::assertStringContainsString('the store is down', (string) file_get_contents($log));
+            // A decision that was made, and was no: as for an order that is not there.
+            self::assertSame(404, $this->asked($this->wall(match: $single, undecided: $tryAgain), '/orders/17')->getStatusCode());
+            // Where that answer fails or is none, the caller is kept out.
+            foreach ([static fn () => throw new \RuntimeException('no page for it'), static fn (): string => 'try again'] as $broken) {
+                $kept = $this->asked($this->wall(match: $single, allow: $down, undecided: $broken), '/orders/17');
+                self::assertSame([404, "Not Found\n", 'private, no-store'], [$kept->getStatusCode(), (string) $kept->getBody(), $kept->getHeaderLine('Cache-Control')]);
+            }
+            self::assertStringContainsString('no page for it', (string) file_get_contents($log));
+        } finally {
+            ini_set('error_log', (string) $before);
+            unlink($log);
+        }
+        // It is for a wall with a pattern: under a part it would say that the part is kept.
+        $this->expectException(\InvalidArgumentException::class);
+        $this->wall(under: '/admin', undecided: static fn (): ResponseInterface => new Response(503));
     }
 
     public function testAPathIsReadAsItWasSentAndAsItIsPassedOn(): void
