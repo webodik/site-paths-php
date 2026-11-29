@@ -1,5 +1,10 @@
 # Changes
 
+**v0.1.5.** The README is rewritten: why the package exists, what our
+lab measured, and a shorter way from install to a working wall. It now
+says that a wall refuses a pattern `preg_match` does not take. No code
+changed.
+
 **v0.1.4.** A wall with a pattern may be given an answer for a
 decision that could not be had (`undecided`): where `allow` fails, it
 is given in place of the answer that nothing is there, so that the

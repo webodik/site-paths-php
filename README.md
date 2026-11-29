@@ -115,7 +115,7 @@ also passes when a mistake in `allow` keeps everyone out, staff
 included. So give it what a staff member's browser sends:
 
 ```sh
-WALL_STAFF="cookie: laravel_session=..." npx -p site-paths@0.1.11 site-paths-check --url https://staging.shop.example --under /admin --has /admin/reports
+WALL_STAFF="cookie: laravel_session=..." npx -p site-paths@0.1.12 site-paths-check --url https://staging.shop.example --under /admin --has /admin/reports
 ```
 
 The version is pinned so the session goes to a version you chose, not
@@ -381,7 +381,7 @@ is wrong here too. On Slim and Mezzio the rule reads the path from
 ## The check
 
 ```sh
-WALL_STAFF="cookie: laravel_session=..." npx -p site-paths@0.1.11 site-paths-check --url https://staging.shop.example --under /admin --has /admin/reports
+WALL_STAFF="cookie: laravel_session=..." npx -p site-paths@0.1.12 site-paths-check --url https://staging.shop.example --under /admin --has /admin/reports
 ```
 
 It asks for each route you name and for made-up names beside it, as a
@@ -454,7 +454,7 @@ which needs Node.js:
 composer install && composer test                  # the reading, and the wall for PSR-15
 composer install -d sites/slim && composer install -d sites/laravel
 vendor/bin/phpunit -c sites                        # each small site behind PHP's own server
-SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.11 site-paths-check" vendor/bin/phpunit -c sites
+SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.12 site-paths-check" vendor/bin/phpunit -c sites
 ```
 
 ## Other languages
