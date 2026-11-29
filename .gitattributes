@@ -1,10 +1,12 @@
 # What a site that takes the package with Composer is not given: the
 # tests, the small sites they run, which answer requests, what measures
-# the package, and how a fault in it is reported.
+# the package, how a fault in it is reported, and how a change to it is
+# sent.
 /.gitattributes export-ignore
 /.github export-ignore
 /.gitignore export-ignore
 /bench export-ignore
+/CONTRIBUTING.md export-ignore
 /phpunit.xml export-ignore
 /SECURITY.md export-ignore
 /sites export-ignore
