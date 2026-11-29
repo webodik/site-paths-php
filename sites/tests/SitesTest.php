@@ -18,7 +18,7 @@ require_once __DIR__ . '/Site.php';
  * `SITE_PATHS_CHECK` names it, with its version, so that the tests
  * fetch and run nothing by themselves:
  *
- *     SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.10 site-paths-check" vendor/bin/phpunit -c sites
+ *     SITE_PATHS_CHECK="npx --yes --package site-paths@0.1.11 site-paths-check" vendor/bin/phpunit -c sites
  *
  * Where it is not named, the tests that need it are skipped, except
  * where the tests run for everybody (`CI` is set): there it has to be
